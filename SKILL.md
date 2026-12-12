@@ -14,7 +14,8 @@ version: 3.10.3
 > **SelfAiStation / RyanWu20 fork 本地补丁（相对上游 3.10.3）：**
 > - **Prerequisites「Tushare 优先层」**：日级/批量（K 线、估值、资金流、龙虎榜、两融、财务等）有 token 时先 Tushare，失败再回本文件对应 §；实时盘口/分钟/新闻/公告等仍直接各层 HTTP（自 Cursor 方案 B 并入，无独立文件）。
 > - **§3.11 板块历史**：BK 近 30 日 Tushare 批量 + 东财 push2his 降级（上游 3.10.x 未收录）。
-> - **Python 环境（本站）**：只用父仓 conda **`selfaistation`**（`SelfAiStation/environment.yml` 已含本 Skill Prerequisites + tinyshare）；**禁止**另建 `a-stock-data` conda / 子模块 venv。执行：`conda run -n selfaistation python …`。
+> - **Python 环境（本站）**：只用父仓 conda **`selfaistation`**（`SelfAiStation/environment.yml` 已含本 Skill Prerequisites + tushare）；**禁止**另建 `a-stock-data` conda / 子模块 venv。执行：`conda run -n selfaistation python …`。
+> - **Tushare 可换店**：`get_tushare_pro()` 由 `TUSHARE_PROVIDER` 选择（默认 `000666` 国内）；换店优先改 `.env`，业务脚本不改。
 > - 其余端点与上游 3.10.3 对齐。
 
 十五层数据架构，87 个能力端点（82 主端点 + 5 备胎）、34 个来源。V3.10 新增的 2 个入口于 2026-09-22 实测，V3.9 新增的 25 个入口于 2026-09-20 实测；旧端点的验证日期见各章节。覆盖主板/创业板/科创板/ST，北交所覆盖依端点而异；已有备胎的数据可按「备用源速查」降级。
@@ -446,7 +447,7 @@ ETF期权层 (V3.3 新增)
 conda env update -f environment.yml --prune
 conda activate selfaistation
 # 或一次性：
-conda run -n selfaistation python -c "import mootdx,pandas,baostock,tinyshare; print('ok')"
+conda run -n selfaistation python -c "import mootdx,pandas,baostock,tushare; print('ok')"
 ```
 
 跑本 Skill 内嵌代码时一律：
@@ -455,13 +456,14 @@ conda run -n selfaistation python -c "import mootdx,pandas,baostock,tinyshare; p
 conda run -n selfaistation python …
 ```
 
-`TUSHARE_TOKEN` 放本仓 `.env`（见 `.env.example`）或 Hana secrets / 环境变量，勿提交 git。
+`TUSHARE_TOKEN` / `TUSHARE_PROVIDER` 放本仓 `.env`（见 `.env.example`）或 Hana secrets / 环境变量，勿提交 git。本站 platform 脚本同源：`platform/adapters/tushare_client.py`。
 
 ### 独立使用本 Skill（非本站）时再手动装依赖
 
 ```bash
-pip install mootdx requests pandas stockstats numpy baostock xlrd openpyxl
-pip install tinyshare --extra-index-url https://minidoc.pages.dev/simple/ -U
+pip install mootdx requests pandas stockstats numpy baostock xlrd openpyxl tushare
+# 仅回滚旧店时才需要：
+# pip install tinyshare --extra-index-url https://minidoc.pages.dev/simple/ -U
 ```
 
 | 依赖 | 版本要求 | 用途 |
@@ -474,7 +476,7 @@ pip install tinyshare --extra-index-url https://minidoc.pages.dev/simple/ -U
 | baostock | >= 0.8 | §6.5/§6.6 估值历史·换手率·停牌·ST·退市日，§6.8 ST 名单兜底（TCP，免注册免 key；**不支持北交所**） |
 | xlrd | >= 2.0 | 读 `.xls`（§6.7 申万行业分类、§12 中证） |
 | openpyxl | any | 读 `.xlsx`（§11.1 社融、§12 国证、深交所两融） |
-| tinyshare | latest | Tushare Pro 代理（日级优先层 + §3.11）；本站已由 `environment.yml` 安装 |
+| tushare | latest | Tushare Pro 客户端（日级优先层 + §3.11）；本站 `environment.yml` 安装；端点由 `TUSHARE_PROVIDER` 选择 |
 
 > **架构：** 除 mootdx 与 baostock（均为 TCP 客户端库）外，所有数据源均为直连 HTTP API，不经第三方数据封装。每个 HTTP 端点的底层 URL/参数完全暴露，方便调试和定制。
 
@@ -489,9 +491,9 @@ export IWENCAI_BASE_URL="https://openapi.iwencai.com"
 # 注册后安装 SkillHub CLI，再安装 report-search 技能即可获得 Key
 ```
 
-其他数据源（腾讯 / 东财 / 同花顺 / 百度股市通 / 新浪 / 巨潮 / 财联社 / mootdx / baostock / 申万 / 人民银行 / 国家统计局 / 沪深北交易所 / 中证 / 国证 / 通达信官网 / 华尔街见闻 / 央视网 / 中债 / 中国货币网 / 五家期货交易所 / 上金所）全部免费，无需 key。板块历史批量另见上方 **Tushare / tinyshare（可选）**。
+其他数据源（腾讯 / 东财 / 同花顺 / 百度股市通 / 新浪 / 巨潮 / 财联社 / mootdx / baostock / 申万 / 人民银行 / 国家统计局 / 沪深北交易所 / 中证 / 国证 / 通达信官网 / 华尔街见闻 / 央视网 / 中债 / 中国货币网 / 五家期货交易所 / 上金所）全部免费，无需 key。板块历史批量另见上方 **Tushare（可选 · 可换店）**。
 
-### Tushare Pro / tinyshare（可选 · 日级优先层 + 板块历史）
+### Tushare Pro（可选 · 日级优先层 + 板块历史 · 可换店）
 
 有 `TUSHARE_TOKEN` 时，**日级 / 批量 / 历史**先走下方 Tushare 函数；失败或无 token → 本文件对应 §（腾讯/东财/同花顺/mootdx）。  
 **实时盘口、分钟资金流、热点 reason、新闻、公告全文、iwencai NL** → 直接各层，不强行 Tushare。  
@@ -504,15 +506,24 @@ export IWENCAI_BASE_URL="https://openapi.iwencai.com"
   └─ 实时 / 分钟 / 新闻 / 公告 / NL → 直接对应 §
 ```
 
-**典型积分：** 1 万 / **7 天** → 第 1 天 Tushare 回填板块 30 日，第 2 天起东财免费增量（§3.11）。
+第三方店不稳定：业务只调 `get_tushare_pro()`；换店改 `.env` 的 `TUSHARE_PROVIDER` / `TUSHARE_HTTP_URL`（或在工厂加一个 preset）。
 
 ```bash
-# 项目根目录 .env（见 .env.example；勿提交 git）
-TUSHARE_TOKEN=你的tinyshare授权码
-# 或：export TUSHARE_TOKEN='你的授权码'
-# 本站：tinyshare 已在 conda selfaistation；独立使用才需：
-# pip install tinyshare --extra-index-url https://minidoc.pages.dev/simple/ -U
+# 本仓 .env（见 .env.example；勿提交 git）
+TUSHARE_TOKEN=你的Token
+TUSHARE_PROVIDER=000666
+# 可选覆盖端点（有值则优先于 provider 默认）
+# TUSHARE_HTTP_URL=http://data.000666.site/dataapi
+# 大批历史可临时改国外（次数/速度×2）：
+# TUSHARE_HTTP_URL=http://data.000666.download/dataapi
 ```
+
+| `TUSHARE_PROVIDER` | 说明 |
+|--------------------|------|
+| `000666`（默认） | 官方 `tushare` + 改私有 HTTP；默认国内 `http://data.000666.site/dataapi` |
+| `official` | 官方 tushare.pro，不改地址 |
+| `tinyshare` | 旧 tinyshare 代理（回滚） |
+| `custom` | 官方 `tushare`，必须设 `TUSHARE_HTTP_URL` |
 
 #### 优先级总表
 
@@ -555,21 +566,46 @@ def load_dotenv(path: str | None = None) -> None:
         if key and key not in os.environ:
             os.environ[key] = val
 
+# provider → 默认 HTTP（None=不改地址）。TUSHARE_HTTP_URL 有值时覆盖。
+_TUSHARE_URLS = {
+    "000666": "http://data.000666.site/dataapi",  # 国内；国外: http://data.000666.download/dataapi
+    "official": None,
+    "tinyshare": None,
+    "custom": None,
+}
+
 def get_tushare_pro():
-    """无 token / 未安装 tinyshare 时抛 RuntimeError → 触发各 § 降级。"""
+    """按 TUSHARE_PROVIDER 建 pro；无 token / 依赖缺失 → RuntimeError → 各 § 降级。
+    模块级函数（如 ts.pro_bar）必须传 api=pro，否则会打到未改地址的官方端。
+    """
     load_dotenv()
     token = os.environ.get("TUSHARE_TOKEN", "").strip()
     if not token:
         raise RuntimeError("未设置 TUSHARE_TOKEN")
+    provider = os.environ.get("TUSHARE_PROVIDER", "000666").strip().lower() or "000666"
+    if provider not in _TUSHARE_URLS:
+        raise RuntimeError(f"未知 TUSHARE_PROVIDER={provider!r}")
+    if provider == "tinyshare":
+        try:
+            import tinyshare as ts
+        except ImportError as exc:
+            raise RuntimeError(
+                "请安装 tinyshare: pip install tinyshare "
+                "--extra-index-url https://minidoc.pages.dev/simple/ -U"
+            ) from exc
+        ts.set_token(token)
+        return ts.pro_api()
     try:
-        import tinyshare as ts
+        import tushare as ts
     except ImportError as exc:
-        raise RuntimeError(
-            "请安装 tinyshare: pip install tinyshare "
-            "--extra-index-url https://minidoc.pages.dev/simple/ -U"
-        ) from exc
-    ts.set_token(token)
-    return ts.pro_api()
+        raise RuntimeError("请安装 tushare: pip install tushare") from exc
+    pro = ts.pro_api(token)
+    url = os.environ.get("TUSHARE_HTTP_URL", "").strip() or _TUSHARE_URLS[provider]
+    if provider == "custom" and not url:
+        raise RuntimeError("TUSHARE_PROVIDER=custom 时必须设置 TUSHARE_HTTP_URL")
+    if url:
+        pro._DataApi__http_url = url  # 必须 http（非 https），保留 /dataapi
+    return pro
 
 def tushare_available() -> bool:
     try:
@@ -8293,11 +8329,10 @@ A: **不是！** 43=振幅%，46=PB。网上很多教程写错了，这里是实
 A: `size` 参数默认 10，调到 50。隐藏参数，文档未写明但实测可用。
 
 ### Q: 哪些数据源需要 API Key？
-A: **iwencai** 需要 Key（语义搜索）。**Tushare / tinyshare** 需要 `TUSHARE_TOKEN`（可选，仅 §3.11 板块 30 日批量回填；无 token 时自动走东财 push2his）。其余来源免费无 key。
+A: **iwencai** 需要 Key（语义搜索）。**Tushare** 需要 `TUSHARE_TOKEN`（可选，日级优先层 + §3.11；无 token 时自动走各 § / 东财 push2his）。店面用 `TUSHARE_PROVIDER`（默认 `000666`）。其余来源免费无 key。
 
-
-### Q: Tushare 积分过期后怎么办？
-A: 日常更新改走 §3.11 **东财 push2his 增量**（`incremental_after=本地最新日`），无需 token。全量 30 日回填在无积分时只能东财逐板块拉，慢且易断连——建议下次有积分时再用 Tushare 重建。
+### Q: Tushare 店换了 / Token 失效怎么办？
+A: 先改 `.env` 的 `TUSHARE_TOKEN`；若用法变了，改 `TUSHARE_PROVIDER` 或设 `TUSHARE_HTTP_URL`（同模式新店），或在 `get_tushare_pro()` 加一个 preset。业务脚本只调工厂，不散落改初始化。日常无 token 时 §3.11 可走东财 push2his 增量。
 
 ### Q: 板块历史为什么 Tushare 优先而不是东财？
 A: 东财 push2his 按**板块**请求（780+ 次/日 × 30 日），全量回填易触发限流/断连；Tushare `moneyflow_ind_dc` + `dc_daily` 按**交易日**拉全市场（约 60 次/30 日），更稳更快。东财仍是**当日快照、板块列表、积分过期后的免费增量**首选。
@@ -8331,7 +8366,7 @@ A: 能。SKILL.md 本质是 Markdown + 内嵌 Python 代码。Codex、OpenClaw �
 
 1. 父仓根目录维护 conda：`conda env update -f environment.yml --prune`（环境名 **`selfaistation`**）。  
 2. Hana：按栏目 `HANA-SETUP.md` 从工作区 `a-stock-data/` 安装本 Skill，**仅锦泽-投研**打开。  
-3. 取数：`conda run -n selfaistation python …`；可选 `TUSHARE_TOKEN`（`.env` / secrets）。  
+3. 取数：`conda run -n selfaistation python …`；可选 `TUSHARE_TOKEN` + `TUSHARE_PROVIDER=000666`（`.env` / secrets）。  
 4. **不要**再创建或激活 conda 环境 `a-stock-data`。
 
 ### 其它助手（Claude Code 等，独立安装）
@@ -8342,12 +8377,12 @@ mkdir -p ~/.claude/skills/a-stock-data
 cp SKILL.md ~/.claude/skills/a-stock-data/SKILL.md
 
 # 2. 安装 Python 依赖（若未使用 selfaistation）
-pip install mootdx requests pandas stockstats numpy baostock xlrd openpyxl
-pip install tinyshare --extra-index-url https://minidoc.pages.dev/simple/ -U
+pip install mootdx requests pandas stockstats numpy baostock xlrd openpyxl tushare
 
-# 3. (可选) iwencai / Tushare
+# 3. (可选) iwencai / Tushare（可换店，默认 000666 国内）
 export IWENCAI_API_KEY="your_key_here"
 export TUSHARE_TOKEN='你的授权码'
+export TUSHARE_PROVIDER=000666
 
 # 4. 启动助手，说「查一下688017的估值」即可激活
 ```
